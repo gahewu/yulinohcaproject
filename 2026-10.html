@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>雲林縣消防局 10 月份 OHCA 品管分配結果</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap');
+    body { font-family: 'Noto Sans TC', sans-serif; }
+    .table-bordered th, .table-bordered td { border: 1.5px solid #000000; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 p-4 md:p-8 min-h-screen">
+
+  <div class="max-w-6xl mx-auto space-y-6">
+
+    <!-- 解鎖區 (若有加密) -->
+    <div id="unlockCard" class=" bg-white p-8 rounded-3xl shadow-xl max-w-md mx-auto border border-slate-200 text-center my-12">
+      <div class="text-4xl mb-3">🔒</div>
+      <h2 class="text-2xl font-black text-slate-900 mb-1">雲林縣消防局</h2>
+      <p class="text-sm text-slate-500 mb-6">10 月份 OHCA 品管分配結果已加密保護</p>
+      <input type="password" id="unlockPwd" placeholder="請輸入通行密碼" class="w-full text-center px-4 py-3 border-2 border-slate-300 rounded-2xl mb-4 font-bold text-lg focus:outline-none focus:border-indigo-600">
+      <button onclick="attemptUnlock()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-2xl shadow transition text-lg">解鎖查看名冊</button>
+      <p id="unlockError" class="text-red-500 font-bold mt-3 text-sm hidden">⚠️ 密碼錯誤，請重新輸入！</p>
+    </div>
+
+    <!-- 主要檢視內容區塊 -->
+    <div id="mainContent" class="hidden space-y-6">
+      <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <span class="bg-indigo-100 text-indigo-800 text-xs font-black px-3 py-1 rounded-full border border-indigo-200">唯讀檢視模式</span>
+          <h1 class="text-2xl md:text-3xl font-black text-slate-900 mt-2">雲林縣消防局 10 月份 OHCA 品管分配表</h1>
+          <p class="text-sm text-slate-500 mt-1">點選單位可即時調閱出勤案件詳細名冊</p>
+        </div>
+      </div>
+
+      <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 overflow-x-auto">
+        <table class="w-full border-collapse table-bordered bg-white min-w-[900px]">
+          <thead>
+            <tr class="bg-slate-200 text-slate-900 text-lg font-black text-center">
+              <th class="py-3 w-48">品管同仁 (所屬單位)</th>
+              <th colspan="7" class="py-3">分配稽核單位 (點選檢視案件明細)</th>
+              <th class="py-3 w-28">總數</th>
+            </tr>
+          </thead>
+          <tbody id="readOnlyTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- 案件詳細彈窗 -->
+  <div id="caseModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-4xl w-full max-h-[85vh] shadow-2xl flex flex-col overflow-hidden">
+      <div class="p-5 bg-slate-900 text-white flex items-center justify-between">
+        <h3 id="modalTitle" class="text-xl md:text-2xl font-black">分隊案件名冊</h3>
+        <button onclick="document.getElementById('caseModal').classList.add('hidden')" class="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-300 font-bold">✕</button>
+      </div>
+      <div class="p-6 overflow-y-auto flex-1">
+        <div class="overflow-x-auto">
+          <table class="w-full text-center border-collapse border border-slate-300 text-base">
+            <thead>
+              <tr class="bg-slate-100 text-slate-800 font-bold border-b border-slate-300">
+                <th class="p-2 border border-slate-300">序號</th>
+                <th class="p-2 border border-slate-300">報案日期及時間</th>
+                <th class="p-2 border border-slate-300">姓名</th>
+                <th class="p-2 border border-slate-300">送抵醫院</th>
+                <th class="p-2 border border-slate-300">出勤單位</th>
+                <th class="p-2 border border-slate-300">出勤人員</th>
+                <th class="p-2 border border-slate-300">備註</th>
+              </tr>
+            </thead>
+            <tbody id="modalTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="p-4 bg-slate-100 border-t border-slate-200 flex justify-end">
+        <button onclick="document.getElementById('caseModal').classList.add('hidden')" class="px-6 py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl shadow">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <script id="embeddedData" type="application/json">{"salt":"rBw4oRsA0/TY2OgY3zUqEQ==","iv":"BoWQQEuqL3o//TaT","data":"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"}</script>
+
+  <script>
+    const IS_ENCRYPTED = true;
+    let appData = null;
+
+    async function decryptData(cipherObj, password) {
+      const enc = new TextEncoder();
+      const keyMaterial = await crypto.subtle.importKey("raw", enc.encode(password), { name: "PBKDF2" }, false, ["deriveBits", "deriveKey"]);
+      const b64ToBuf = (b64) => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+      const salt = b64ToBuf(cipherObj.salt);
+      const iv = b64ToBuf(cipherObj.iv);
+      const data = b64ToBuf(cipherObj.data);
+      const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: salt, iterations: 100000, hash: "SHA-256" }, keyMaterial, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+      const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv: iv }, key, data);
+      return new TextDecoder().decode(decrypted);
+    }
+
+    async function attemptUnlock() {
+      const pwd = document.getElementById('unlockPwd').value;
+      const err = document.getElementById('unlockError');
+      err.classList.add('hidden');
+      try {
+        const rawJson = document.getElementById('embeddedData').textContent;
+        const cipherObj = JSON.parse(rawJson);
+        const plainStr = await decryptData(cipherObj, pwd);
+        appData = JSON.parse(plainStr);
+        document.getElementById('unlockCard').classList.add('hidden');
+        document.getElementById('mainContent').classList.remove('hidden');
+        renderReadOnlyView();
+      } catch (e) {
+        console.error(e);
+        err.classList.remove('hidden');
+      }
+    }
+
+    function renderReadOnlyView() {
+      const tbody = document.getElementById('readOnlyTableBody');
+      tbody.innerHTML = '';
+
+      const squadMap = {};
+      appData.divisionsData.forEach(d => d.squads.forEach(s => squadMap[s.name.replace(/分隊$/, '')] = s));
+
+      appData.qcMembers.forEach(m => {
+        const tr = document.createElement('tr');
+        let total = 0;
+
+        const tdM = document.createElement('td');
+        tdM.className = "p-3 border border-black bg-slate-50";
+        tdM.innerHTML = `
+          <div class="flex items-center gap-2">
+            <span class="w-3.5 h-3.5 rounded-full ${m.theme.badge}"></span>
+            <div>
+              <span class="text-2xl md:text-3xl font-black text-slate-900">${m.name}</span>
+              <span class="block text-xs font-bold text-slate-500 mt-0.5">單位: ${m.unit || '未指定'}</span>
+            </div>
+          </div>
+        `;
+        tr.appendChild(tdM);
+
+        for (let i = 0; i < 7; i++) {
+          const tdS = document.createElement('td');
+          tdS.className = "p-2 border border-black text-center min-w-[90px] h-16";
+          const sName = m.assignedSquads[i];
+          if (sName) {
+            const sObj = squadMap[sName.replace(/分隊$/, '')];
+            const cnt = sObj ? sObj.count : 0;
+            total += cnt;
+            tdS.className += ` ${m.theme.bg} cursor-pointer hover:opacity-80 transition`;
+            tdS.innerHTML = `
+              <div class="text-2xl font-black ${m.theme.text}">${sName}</div>
+              <div class="text-base font-bold text-blue-900 font-mono">(${cnt}件)</div>
+            `;
+            tdS.onclick = () => showCaseModal(sName);
+          } else {
+            tdS.className += " bg-[#FEF9E7]";
+          }
+          tr.appendChild(tdS);
+        }
+
+        const tdT = document.createElement('td');
+        tdT.className = "p-2 border border-black text-center text-3xl md:text-4xl font-black text-slate-900 bg-slate-50 font-mono";
+        tdT.innerText = total;
+        tr.appendChild(tdT);
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    function showCaseModal(sName) {
+      const norm = sName.replace(/分隊$/, '');
+      const list = (appData.importedCases || []).filter(c => (c.unit || '').replace(/分隊$/, '') === norm);
+      document.getElementById('modalTitle').innerText = `【${sName}】案件名冊 (共 ${list.length} 件)`;
+      const tbody = document.getElementById('modalTableBody');
+      tbody.innerHTML = '';
+      if (list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="p-6 text-slate-400 font-bold">無此分隊案件資料</td></tr>';
+      } else {
+        list.forEach((c, idx) => {
+          const r = document.createElement('tr');
+          r.className = idx % 2 === 0 ? "bg-white" : "bg-slate-50";
+          r.innerHTML = `
+            <td class="p-2 border border-slate-300 font-mono">${c.seq || (idx + 1)}</td>
+            <td class="p-2 border border-slate-300">${c.time}</td>
+            <td class="p-2 border border-slate-300 font-bold">${c.name}</td>
+            <td class="p-2 border border-slate-300">${c.hospital}</td>
+            <td class="p-2 border border-slate-300">${c.unitRaw || c.unit}</td>
+            <td class="p-2 border border-slate-300 text-left px-3">${c.crew}</td>
+            <td class="p-2 border border-slate-300">${c.note}</td>
+          `;
+          tbody.appendChild(r);
+        });
+      }
+      document.getElementById('caseModal').classList.remove('hidden');
+    }
+
+    window.onload = function() {
+      if (!IS_ENCRYPTED) {
+        appData = JSON.parse(document.getElementById('embeddedData').textContent);
+        renderReadOnlyView();
+      }
+    };
+  </script>
+</body>
+</html>
